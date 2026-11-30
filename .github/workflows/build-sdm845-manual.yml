@@ -1,0 +1,50 @@
+name: Build sdm845 manual check
+# Manual build check for sdm845. Build only, nothing is published or released.
+# Run it from the Actions tab (Run workflow) and pick the branch and defconfig.
+# It does NOT apply the firmware/DTB overlays or make the installer zip.
+# For the installer use build-sdm845-release.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      defconfig:
+        description: 'Defconfig to build'
+        default: 'LawRun_defconfig'
+        required: true
+  push:
+    branches: [ci/sdm845-manual-check]
+    paths: ['.github/workflows/build-sdm845-manual.yml']
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: KernelSU (repo symlinks to the local path /home/negrroo/Kernel/KernelSU)
+        run: |
+          sudo mkdir -p /home/negrroo/Kernel
+          sudo chown -R $USER /home/negrroo
+          git clone -q --depth 1 -b next https://github.com/negrroo/KernelSU-Next /home/negrroo/Kernel/KernelSU
+      - name: Toolchain
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev zip python3 ccache
+      - name: Build
+        env:
+          DEFCONFIG: ${{ github.event.inputs.defconfig || 'LawRun_defconfig' }}
+        run: |
+          export ARCH=arm64 SUBARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export KBUILD_BUILD_USER=negrroo KBUILD_BUILD_HOST=lawrun
+          make O=out "$DEFCONFIG"
+          scripts/config --file out/.config -d CC_WERROR
+          yes '' | make O=out oldconfig
+          make O=out -j$(nproc) KCFLAGS='-w -Wno-error' Image.gz 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
+          ls -la out/arch/arm64/boot/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sdm845-manual-check
+          path: |
+            out/arch/arm64/boot/Image.gz
+            build.log
