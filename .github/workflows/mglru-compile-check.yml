@@ -16,6 +16,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev rsync
       - name: Configure and compile the mm files MGLRU touches
         run: |
+          set -o pipefail
           rm -f drivers/kernelsu && ln -s /home/negrroo/Kernel/KernelSU/kernel drivers/kernelsu
           export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- SUBARCH=arm64 ARCH=arm64
           make O=kout LawRun_defconfig 2>&1 | tail -5
