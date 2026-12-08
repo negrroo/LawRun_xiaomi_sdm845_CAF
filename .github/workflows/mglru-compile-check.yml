@@ -10,11 +10,14 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
       - name: Tools
-        run: sudo apt-get update -q && sudo apt-get install -y -q gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev rsync
+        run: |
+          sudo mkdir -p /home/negrroo/Kernel && sudo chown -R $USER /home/negrroo
+          git clone -q --depth 1 https://github.com/negrroo/KernelSU-Next -b next /home/negrroo/Kernel/KernelSU
+          sudo apt-get update -q && sudo apt-get install -y -q gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev rsync
       - name: Configure and compile the mm files MGLRU touches
         run: |
+          rm -f drivers/kernelsu && ln -s /home/negrroo/Kernel/KernelSU/kernel drivers/kernelsu
           export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- SUBARCH=arm64 ARCH=arm64
-          mkdir -p drivers/kernelsu && touch drivers/kernelsu/Kconfig drivers/kernelsu/Makefile
           make O=kout LawRun_defconfig 2>&1 | tail -5
           yes '' | make O=kout oldconfig >/dev/null
           grep -E "CONFIG_LRU_GEN|CONFIG_ZRAM_ENTROPY" kout/.config
