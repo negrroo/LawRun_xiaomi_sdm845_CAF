@@ -18,6 +18,7 @@
 #include <linux/gfp.h>
 #include <linux/kernel_stat.h>
 #include <linux/swap.h>
+#include <linux/ctype.h>
 #include <linux/pagemap.h>
 #include <linux/init.h>
 #include <linux/highmem.h>
@@ -2850,7 +2851,7 @@ static bool positive_ctrl_err(struct ctrl_pos *sp, struct ctrl_pos *pv)
  *                          the aging
  ******************************************************************************/
 
-static int page_update_gen(struct page *page, int gen)
+static int __maybe_unused page_update_gen(struct page *page, int gen)
 {
 	unsigned long old_flags, new_flags;
 
@@ -2904,8 +2905,6 @@ static int page_inc_gen(struct lruvec *lruvec, struct page *page, bool reclaimin
 	lru_gen_update_size(lruvec, page, old_gen, new_gen);
 
 	return new_gen;
-}
-
 }
 
 static void inc_min_seq(struct lruvec *lruvec)
@@ -3199,7 +3198,7 @@ static bool sort_page(struct lruvec *lruvec, struct page *page, int tier_idx)
 		success = lru_gen_del_page(lruvec, page, true);
 		VM_BUG_ON_PAGE(!success, page);
 		SetPageUnevictable(page);
-		add_page_to_lru_list(page, lruvec);
+		add_page_to_lru_list(page, lruvec, page_lru(page));
 		__count_vm_events(UNEVICTABLE_PGCULLED, delta);
 		return true;
 	}
@@ -3208,7 +3207,7 @@ static bool sort_page(struct lruvec *lruvec, struct page *page, int tier_idx)
 		success = lru_gen_del_page(lruvec, page, true);
 		VM_BUG_ON_PAGE(!success, page);
 		SetPageSwapBacked(page);
-		add_page_to_lru_list_tail(page, lruvec);
+		add_page_to_lru_list_tail(page, lruvec, page_lru(page));
 		return true;
 	}
 
@@ -3638,7 +3637,7 @@ static bool fill_evictable(struct lruvec *lruvec)
 
 			prefetchw_prev_lru_page(page, head, flags);
 
-			del_page_from_lru_list(page, lruvec);
+			del_page_from_lru_list(page, lruvec, page_lru(page));
 			success = lru_gen_add_page(lruvec, page, false);
 			VM_BUG_ON(!success);
 
@@ -3672,7 +3671,7 @@ static bool drain_evictable(struct lruvec *lruvec)
 
 			success = lru_gen_del_page(lruvec, page, false);
 			VM_BUG_ON(!success);
-			add_page_to_lru_list(page, lruvec);
+			add_page_to_lru_list(page, lruvec, page_lru(page));
 
 			if (!--remaining)
 				return false;
@@ -3688,8 +3687,7 @@ static void lru_gen_change_state(bool enable)
 
 	struct mem_cgroup *memcg;
 
-	cgroup_lock();
-	cpus_read_lock();
+	get_online_cpus();
 	get_online_mems();
 	mutex_lock(&state_mutex);
 
@@ -3697,9 +3695,9 @@ static void lru_gen_change_state(bool enable)
 		goto unlock;
 
 	if (enable)
-		static_branch_enable_cpuslocked(&lru_gen_caps[LRU_GEN_CORE]);
+		static_branch_enable(&lru_gen_caps[LRU_GEN_CORE]);
 	else
-		static_branch_disable_cpuslocked(&lru_gen_caps[LRU_GEN_CORE]);
+		static_branch_disable(&lru_gen_caps[LRU_GEN_CORE]);
 
 	memcg = mem_cgroup_iter(NULL, NULL, NULL);
 	do {
@@ -3738,8 +3736,7 @@ static void lru_gen_change_state(bool enable)
 unlock:
 	mutex_unlock(&state_mutex);
 	put_online_mems();
-	cpus_read_unlock();
-	cgroup_unlock();
+	put_online_cpus();
 }
 
 /******************************************************************************
@@ -3784,19 +3781,12 @@ static ssize_t show_enable(struct kobject *kobj, struct kobj_attribute *attr, ch
 	if (get_cap(LRU_GEN_CORE))
 		caps |= BIT(LRU_GEN_CORE);
 
-	if (arch_has_hw_pte_young() && get_cap(LRU_GEN_MM_WALK))
-		caps |= BIT(LRU_GEN_MM_WALK);
-
-	if (IS_ENABLED(CONFIG_ARCH_HAS_NONLEAF_PMD_YOUNG) && get_cap(LRU_GEN_NONLEAF_YOUNG))
-		caps |= BIT(LRU_GEN_NONLEAF_YOUNG);
-
 	return snprintf(buf, PAGE_SIZE, "0x%04x\n", caps);
 }
 
 static ssize_t store_enable(struct kobject *kobj, struct kobj_attribute *attr,
 			    const char *buf, size_t len)
 {
-	int i;
 	unsigned int caps;
 
 	if (tolower(*buf) == 'n')
@@ -3806,16 +3796,7 @@ static ssize_t store_enable(struct kobject *kobj, struct kobj_attribute *attr,
 	else if (kstrtouint(buf, 0, &caps))
 		return -EINVAL;
 
-	for (i = 0; i < NR_LRU_GEN_CAPS; i++) {
-		bool enable = caps & BIT(i);
-
-		if (i == LRU_GEN_CORE)
-			lru_gen_change_state(enable);
-		else if (enable)
-			static_branch_enable(&lru_gen_caps[i]);
-		else
-			static_branch_disable(&lru_gen_caps[i]);
-	}
+	lru_gen_change_state(caps & BIT(LRU_GEN_CORE));
 
 	return len;
 }
@@ -3836,7 +3817,6 @@ static struct attribute_group lru_gen_attr_group = {
 	.attrs = lru_gen_attrs,
 };
 
-/******************************************************************************
 /******************************************************************************
  *                          initialization
  ******************************************************************************/

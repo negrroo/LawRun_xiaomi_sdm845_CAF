@@ -5,6 +5,7 @@
  */
 
 #include <linux/memcontrol.h>
+#include <linux/mm_inline.h>
 #include <linux/writeback.h>
 #include <linux/pagemap.h>
 #include <linux/atomic.h>
