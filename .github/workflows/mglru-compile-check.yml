@@ -1,0 +1,21 @@
+name: MGLRU compile check (mm objects only)
+on:
+  push:
+    branches: [LawRun_mglru]
+    paths: ['.github/workflows/mglru-compile-check.yml']
+jobs:
+  compile:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev rsync
+      - name: Configure and compile the mm files MGLRU touches
+        run: |
+          export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- SUBARCH=arm64 ARCH=arm64
+          make O=kout LawRun_defconfig
+          grep -E "CONFIG_LRU_GEN|CONFIG_ZRAM_ENTROPY" kout/.config
+          make O=kout -j4 prepare 2>&1 | tail -5
+          grep -E "LRU_GEN_WIDTH|LRU_REFS_WIDTH|NR_PAGEFLAGS" kout/include/generated/bounds.h
+          make O=kout -j4 mm/vmscan.o mm/swap.o mm/workingset.o mm/memory.o mm/huge_memory.o mm/mmzone.o mm/memcontrol.o mm/compaction.o mm/migrate.o mm/page_alloc.o mm/rmap.o mm/filemap.o 2>&1 | tail -80
