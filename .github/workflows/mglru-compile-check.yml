@@ -2,7 +2,6 @@ name: MGLRU compile check (mm objects only)
 on:
   push:
     branches: [LawRun_mglru]
-    paths: ['.github/workflows/mglru-compile-check.yml']
 jobs:
   compile:
     runs-on: ubuntu-22.04
