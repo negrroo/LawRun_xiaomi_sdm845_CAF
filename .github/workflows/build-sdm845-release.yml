@@ -116,3 +116,4 @@ jobs:
           name: LawRun-845-25.0-TEST-A09A15
           path: pkg/
           compression-level: 6
+# TEST rebuild with zram entropy + kgsl highprio wq
