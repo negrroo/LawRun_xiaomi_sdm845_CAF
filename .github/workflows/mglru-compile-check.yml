@@ -14,7 +14,9 @@ jobs:
       - name: Configure and compile the mm files MGLRU touches
         run: |
           export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- SUBARCH=arm64 ARCH=arm64
-          make O=kout LawRun_defconfig
+          mkdir -p drivers/kernelsu && touch drivers/kernelsu/Kconfig drivers/kernelsu/Makefile
+          make O=kout LawRun_defconfig 2>&1 | tail -5
+          yes '' | make O=kout oldconfig >/dev/null
           grep -E "CONFIG_LRU_GEN|CONFIG_ZRAM_ENTROPY" kout/.config
           make O=kout -j4 prepare 2>&1 | tail -5
           grep -E "LRU_GEN_WIDTH|LRU_REFS_WIDTH|NR_PAGEFLAGS" kout/include/generated/bounds.h
