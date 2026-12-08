@@ -2643,7 +2643,6 @@ static inline bool should_continue_reclaim(struct pglist_data *pgdat,
 
 /* MGLRU: multi-gen LRU core, backported from the LawRun 4.14 trees (no page table walker yet) */
 #ifdef CONFIG_LRU_GEN
-#ifdef CONFIG_LRU_GEN
 
 #ifdef CONFIG_LRU_GEN_ENABLED
 DEFINE_STATIC_KEY_ARRAY_TRUE(lru_gen_caps, NR_LRU_GEN_CAPS);
@@ -3270,7 +3269,6 @@ static int scan_pages(struct lruvec *lruvec, struct scan_control *sc,
 	int isolated = 0;
 	int remaining = MAX_LRU_BATCH;
 	struct lru_gen_struct *lrugen = &lruvec->lrugen;
-	struct mem_cgroup *memcg = lruvec_memcg(lruvec);
 
 	VM_BUG_ON(!list_empty(list));
 
@@ -3436,7 +3434,6 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 	LIST_HEAD(list);
 	struct page *page;
 	enum vm_event_item item;
-	struct mem_cgroup *memcg = lruvec_memcg(lruvec);
 	struct pglist_data *pgdat = lruvec_pgdat(lruvec);
 	unsigned long nr_dirty = 0, nr_unqueued_dirty = 0, nr_congested = 0;
 	unsigned long nr_writeback = 0, nr_immediate = 0;
@@ -3539,7 +3536,6 @@ static unsigned long lru_gen_shrink_lruvec(struct lruvec *lruvec, struct scan_co
 	bool swapped = false;
 	unsigned long evictable = 0;
 	unsigned long reclaimed = sc->nr_reclaimed;
-	struct pglist_data *pgdat = lruvec_pgdat(lruvec);
 
 	lru_add_drain();
 
