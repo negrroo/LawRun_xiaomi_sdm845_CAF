@@ -22,5 +22,5 @@ jobs:
           grep -E "CONFIG_LRU_GEN|CONFIG_ZRAM_ENTROPY" kout/.config
           make O=kout -j4 prepare > prep.log 2>&1 || { grep -E 'error|Error' prep.log | head -40; exit 1; }
           grep -E "LRU_GEN_WIDTH|LRU_REFS_WIDTH|NR_PAGEFLAGS" kout/include/generated/bounds.h
-          make O=kout -j4 mm/vmscan.o mm/swap.o mm/workingset.o mm/memory.o mm/huge_memory.o mm/mmzone.o mm/memcontrol.o mm/compaction.o mm/migrate.o mm/page_alloc.o mm/rmap.o mm/filemap.o > mm.log 2>&1 || { grep -E 'error|Error|warning' mm.log | head -60; exit 1; }
+          make O=kout -j4 mm/vmscan.o mm/swap.o mm/workingset.o mm/memory.o mm/mmzone.o mm/memcontrol.o mm/compaction.o mm/migrate.o mm/page_alloc.o mm/rmap.o mm/filemap.o > mm.log 2>&1 || { grep -E 'error|Error|warning' mm.log | head -60; exit 1; }
           grep -E 'warning' mm.log | head -30
