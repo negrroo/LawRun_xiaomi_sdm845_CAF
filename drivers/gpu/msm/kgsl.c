@@ -336,6 +336,7 @@ kgsl_mem_entry_destroy(struct kref *kref)
 	switch (memtype) {
 	case KGSL_MEM_ENTRY_ION:
 		kgsl_destroy_ion(entry->priv_data);
+		entry->priv_data = NULL;
 		break;
 	default:
 		break;
@@ -2515,6 +2516,7 @@ long kgsl_ioctl_gpuobj_import(struct kgsl_device_private *dev_priv,
 unmap:
 	if (param->type == KGSL_USER_MEM_TYPE_DMABUF) {
 		kgsl_destroy_ion(entry->priv_data);
+		entry->priv_data = NULL;
 		entry->memdesc.sgt = NULL;
 	}
 
@@ -2822,6 +2824,7 @@ error_attach:
 	switch (memtype) {
 	case KGSL_MEM_ENTRY_ION:
 		kgsl_destroy_ion(entry->priv_data);
+		entry->priv_data = NULL;
 		entry->memdesc.sgt = NULL;
 		break;
 	default:
