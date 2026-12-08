@@ -111,6 +111,16 @@ jobs:
           echo "== template dtb count per set"; mkdir t && cd t && unzip -q ../template.zip && for d in LawRun-Kernel/kernel/Specific/*; do echo $(basename $d) $(ls $d/*.dtb | wc -l); done; cd ..
           ls -la pkg/LawRun-Kernel/kernel/Latest pkg/LawRun-Kernel/kernel/Old t/LawRun-Kernel/kernel/Latest t/LawRun-Kernel/kernel/Old
           ls -la LawRun-845-25.0-TEST-A09A15.zip
+      - name: Device marker folder (sdm845 = beryllium)
+        run: |
+          # The installer picks the device flow with [ -d LawRun-Kernel/Check/<device> ] (LawRun.sh).
+          # sdm845 needs Check/beryllium. upload-artifact drops empty folders, so it gets a placeholder file.
+          cd pkg
+          mkdir -p LawRun-Kernel/Check/beryllium
+          touch LawRun-Kernel/Check/beryllium/placeholder
+          devs=$(find LawRun-Kernel/Check -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | tr '\n' ' ')
+          echo "device folders: $devs"
+          test "$devs" = "beryllium "
       - uses: actions/upload-artifact@v4
         with:
           name: LawRun-845-25.0-TEST-A09A15
