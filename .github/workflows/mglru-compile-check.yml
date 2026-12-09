@@ -1,0 +1,26 @@
+name: MGLRU compile check (mm objects only)
+on:
+  push:
+    branches: [LawRun_mglru]
+jobs:
+  compile:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - name: Tools
+        run: |
+          sudo mkdir -p /home/negrroo/Kernel && sudo chown -R $USER /home/negrroo
+          git clone -q --depth 1 https://github.com/negrroo/KernelSU-Next -b next /home/negrroo/Kernel/KernelSU
+          sudo apt-get update -q && sudo apt-get install -y -q gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev rsync
+      - name: Configure and compile the mm files MGLRU touches
+        run: |
+          rm -f drivers/kernelsu && ln -s /home/negrroo/Kernel/KernelSU/kernel drivers/kernelsu
+          export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- SUBARCH=arm64 ARCH=arm64
+          make O=kout LawRun_defconfig 2>&1 | tail -5
+          yes '' | make O=kout oldconfig >/dev/null
+          grep -E "CONFIG_LRU_GEN|CONFIG_ZRAM_ENTROPY" kout/.config
+          make O=kout -j4 prepare > prep.log 2>&1 || { grep -E 'error|Error' prep.log | head -40; exit 1; }
+          grep -E "LRU_GEN_WIDTH|LRU_REFS_WIDTH|NR_PAGEFLAGS" kout/include/generated/bounds.h
+          make O=kout -j4 mm/vmscan.o mm/swap.o mm/workingset.o mm/memory.o mm/mmzone.o mm/compaction.o mm/migrate.o mm/page_alloc.o mm/rmap.o mm/filemap.o > mm.log 2>&1 || { grep -E 'error|Error|warning' mm.log | head -60; exit 1; }
+          grep -E 'warning' mm.log | head -30
