@@ -44,6 +44,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: LawRun_boot
+      - name: Fetch agent harness from master
+        # The harness lives on master only; LawRun_boot stays kernel-pure.
+        run: |
+          mkdir -p "$RUNNER_TEMP/agent-harness"
+          curl -sfL https://raw.githubusercontent.com/${{ github.repository }}/master/agent/agent.py -o "$RUNNER_TEMP/agent-harness/agent.py"
+          curl -sfL https://raw.githubusercontent.com/${{ github.repository }}/master/agent/prompt.md -o "$RUNNER_TEMP/agent-harness/prompt.md"
+          ls -la "$RUNNER_TEMP/agent-harness"
       - name: Ensure labels exist
         run: |
           gh label create agent --color 0E8A16 --force || true
@@ -57,7 +64,7 @@ jobs:
         id: run
         env:
           PYTHONDONTWRITEBYTECODE: "1"
-        run: python3 agent/agent.py
+        run: python3 "$RUNNER_TEMP/agent-harness/agent.py"
       - name: Report failure
         if: failure() && env.ISSUE_NUMBER != ''
         run: |
@@ -80,8 +87,8 @@ jobs:
             fi
             exit 0
           fi
-          mapfile -t allowed < <(python3 -c "import sys; sys.path.insert(0, 'agent'); import agent; [print(a) for a in agent.ALLOWED]")
-          mapfile -t denied < <(python3 -c "import sys; sys.path.insert(0, 'agent'); import agent; [print(d) for d in agent.DENIED]")
+          mapfile -t allowed < <(python3 -c "import sys; sys.path.insert(0, '$RUNNER_TEMP/agent-harness'); import agent; [print(a) for a in agent.ALLOWED]")
+          mapfile -t denied < <(python3 -c "import sys; sys.path.insert(0, '$RUNNER_TEMP/agent-harness'); import agent; [print(d) for d in agent.DENIED]")
           bad=""
           while IFS= read -r f; do
             [ -z "$f" ] && continue
