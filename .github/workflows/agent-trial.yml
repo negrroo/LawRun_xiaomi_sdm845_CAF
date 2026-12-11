@@ -1,0 +1,176 @@
+name: LawRun kernel agent (sdm845 TRIAL)
+
+# ISOLATED TRIAL LANE - see ai-company-hq team/kernel/bot-autonomy-trial.md.
+# Manual dispatch only (his private bot route). Never triggered by issues or
+# comments. Base is trial/sdm845 ONLY - LawRun_boot and master are never
+# touched by this lane. PRs are [TRIAL] and merge only on his explicit word.
+# No publication of any kind: test installer ships as a run artifact and an
+# owner-only draft release asset.
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Trial task for the agent
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: agent-trial-manual
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    # Owner manual dispatch only. The bot dispatches with his PAT after his
+    # explicit Telegram command, so github.actor is always the repo owner.
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == github.repository_owner
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+      AGENT_MODEL: ${{ vars.AGENT_MODEL }}
+      RUN_ID: ${{ github.run_id }}
+      MANUAL_TASK: ${{ inputs.task }}
+      BASE_BRANCH: trial/sdm845
+    steps:
+      - name: Guard: trial base only
+        run: |
+          if [ "$BASE_BRANCH" != "trial/sdm845" ]; then
+            echo "REFUSED: trial lane base must be trial/sdm845, got $BASE_BRANCH"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: trial/sdm845
+      - name: Fetch agent harness from master
+        # The harness lives on master only; trial/sdm845 stays kernel-pure.
+        run: |
+          mkdir -p "$RUNNER_TEMP/agent-harness"
+          curl -sfL https://raw.githubusercontent.com/${{ github.repository }}/master/agent/agent.py -o "$RUNNER_TEMP/agent-harness/agent.py"
+          curl -sfL https://raw.githubusercontent.com/${{ github.repository }}/master/agent/prompt.md -o "$RUNNER_TEMP/agent-harness/prompt.md"
+          ls -la "$RUNNER_TEMP/agent-harness"
+      - name: Run agent
+        id: run
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python3 "$RUNNER_TEMP/agent-harness/agent.py"
+      - name: Validate diff, branch, push
+        id: diff
+        if: success() && steps.run.outcome == 'success'
+        run: |
+          set -e
+          git config user.name "lawrun-agent"
+          git config user.email "lawrun-agent@users.noreply.github.com"
+          changed=$( { git diff --name-only; git diff --cached --name-only; git ls-files --others --exclude-standard; } | sort -u )
+          if [ -z "$changed" ]; then
+            echo "no file changes"
+            echo "changed=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mapfile -t allowed < <(python3 -c "import sys; sys.path.insert(0, '$RUNNER_TEMP/agent-harness'); import agent; [print(a) for a in agent.ALLOWED]")
+          mapfile -t denied < <(python3 -c "import sys; sys.path.insert(0, '$RUNNER_TEMP/agent-harness'); import agent; [print(d) for d in agent.DENIED]")
+          bad=""
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            for d in "${denied[@]}"; do
+              case "$f" in "$d"*|"${d%/}") bad="$bad $f";; esac
+            done
+            ok=0
+            for a in "${allowed[@]}"; do
+              if [ "${a%/}" != "$a" ]; then
+                case "$f" in "$a"*) ok=1;; esac
+              else
+                [ "$f" = "$a" ] && ok=1
+              fi
+            done
+            [ "$ok" = 1 ] || bad="$bad $f"
+          done <<< "$changed"
+          if [ -n "$bad" ]; then
+            echo "REFUSED: changes outside the allowlist:$bad"
+            echo "changed=refused" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "diff validated, files:$changed"
+          branch="trial/run-$RUN_ID"
+          title=$(cat "$RUNNER_TEMP/agent_title.txt" 2>/dev/null || echo task)
+          git checkout -b "$branch"
+          while IFS= read -r f; do
+            [ -n "$f" ] && git add -- "$f"
+          done <<< "$changed"
+          git commit -m "agent(trial): $title"
+          git push -u origin "$branch"
+          echo "changed=yes" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+      - name: KernelSU (repo symlinks to /home/negrroo/Kernel/KernelSU)
+        if: steps.diff.outputs.changed == 'yes'
+        run: |
+          sudo mkdir -p /home/negrroo/Kernel
+          sudo git clone --depth 1 -b next https://github.com/negrroo/KernelSU-Next /home/negrroo/Kernel/KernelSU
+      - name: Toolchain
+        if: steps.diff.outputs.changed == 'yes'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev zip python3 ccache
+      - name: Build kernel
+        id: build
+        if: steps.diff.outputs.changed == 'yes'
+        run: |
+          export ARCH=arm64 SUBARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export KBUILD_BUILD_USER=negrroo KBUILD_BUILD_HOST=lawrun
+          make O=out LawRun_defconfig
+          scripts/config --file out/.config -d CC_WERROR
+          yes '' | make O=out oldconfig
+          make O=out -j$(nproc) KCFLAGS='-w -Wno-error' Image.gz-dtb 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
+          ls -la out/arch/arm64/boot/
+      - name: Report build failure
+        if: failure() && steps.diff.outputs.changed == 'yes'
+        run: |
+          tail -40 build.log > build_tail.txt 2>/dev/null || echo "(no build log)" > build_tail.txt
+          echo "build failed, no PR opened (trial lane)"
+      - name: Package test installer (22.0 Riyadh template from his Pling store)
+        if: steps.diff.outputs.changed == 'yes' && steps.build.outcome == 'success'
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          d = json.load(urllib.request.urlopen("https://api.kde-look.org/ocs/v1/content/data/2031080?format=json"))["data"][0]
+          for i in range(1, 80):
+              if d.get("downloadname%d" % i) == "LawRun-845-22.0-Riyadh-A09A15.zip":
+                  open("template_url.txt", "w").write(d["downloadlink%d" % i]); break
+          PY
+          curl -sL -o template.zip "$(cat template_url.txt)"
+          mkdir pkg && cd pkg && unzip -q ../template.zip
+          cp ../out/arch/arm64/boot/Image.gz LawRun-Kernel/kernel/Latest/Image.gz
+          cp ../out/arch/arm64/boot/Image.gz LawRun-Kernel/kernel/Old/Image.gz
+          zip -qr9 ../LawRun_sdm845_installer_test.zip . -x '.git*'
+          cd .. && ls -la LawRun_sdm845_installer_test.zip
+      - uses: actions/upload-artifact@v4
+        if: steps.diff.outputs.changed == 'yes' && steps.build.outcome == 'success'
+        with:
+          name: LawRun-sdm845-trial-${{ github.run_id }}
+          path: |
+            LawRun_sdm845_installer_test.zip
+            build.log
+      - name: Open PR into trial/sdm845
+        if: steps.diff.outputs.changed == 'yes' && steps.build.outcome == 'success'
+        run: |
+          set -e
+          title=$(cat "$RUNNER_TEMP/agent_title.txt" 2>/dev/null || echo task)
+          summary=$(cat "$RUNNER_TEMP/agent_summary.md" 2>/dev/null || echo "Agent run; see the workflow log.")
+          {
+            echo "$summary"
+            echo ""
+            echo "---"
+            echo "[TRIAL] isolated-lane build (see ai-company-hq team/kernel/bot-autonomy-trial.md)."
+            echo "CI build: PASSED (LawRun_defconfig, Image.gz-dtb). Test installer zip: artifact \`LawRun-sdm845-trial-${{ github.run_id }}\` on this run:"
+            echo "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo ""
+            echo "Base: \`trial/sdm845\` - production branches are untouched. BETA, untested. He device-tests, then decides the merge himself."
+          } > pr_body.md
+          pr=$(gh pr create --base "$BASE_BRANCH" --head "${{ steps.diff.outputs.branch }}" --title "[TRIAL] agent: $title" --body-file pr_body.md)
+          echo "PR: $pr"
