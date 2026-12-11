@@ -38,7 +38,7 @@ jobs:
       MANUAL_TASK: ${{ inputs.task }}
       BASE_BRANCH: trial/sdm845
     steps:
-      - name: Guard: trial base only
+      - name: "Guard: trial base only"
         run: |
           if [ "$BASE_BRANCH" != "trial/sdm845" ]; then
             echo "REFUSED: trial lane base must be trial/sdm845, got $BASE_BRANCH"
