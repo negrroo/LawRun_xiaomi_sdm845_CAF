@@ -20,7 +20,7 @@ API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 API_KEY = os.environ.get("NVIDIA_NIM_API_KEY", "")
 GH_TOKEN = os.environ.get("GH_TOKEN", "")
 MODEL = os.environ.get("AGENT_MODEL") or "z-ai/glm-5.3-flash"
-MAX_ROUNDS = 35
+MAX_ROUNDS = 60
 MAX_FILE_BYTES = 200 * 1024
 EXT_FILE_BYTES = 100 * 1024
 EXT_READS_MAX = 10
@@ -352,11 +352,20 @@ def main():
     messages = [{"role": "system", "content": prompt},
                 {"role": "user", "content": task}]
     final = None
-    for _ in range(MAX_ROUNDS):
+    for rnd in range(MAX_ROUNDS):
+        left = MAX_ROUNDS - rnd
+        if left == 10:
+            messages.append({"role": "user", "content": (
+                "You have 10 rounds left. Stop searching now: implement the "
+                "best candidate you already found, or call done() explaining "
+                "the blocker. Do not start new searches.")})
         msg = call_api(messages)
         messages.append({k: msg[k] for k in ("role", "content", "tool_calls")
                          if msg.get(k)})
         calls = msg.get("tool_calls") or []
+        print("round %d/%d: %s" % (rnd + 1, MAX_ROUNDS,
+              ", ".join(c["function"]["name"] for c in calls) or "no tools"),
+              flush=True)
         if not calls:
             final = {"summary": msg.get("content") or "(no summary)",
                      "files": "", "risks": "not given", "test": "not given"}
@@ -367,11 +376,15 @@ def main():
                 args = json.loads(tc["function"].get("arguments") or "{}")
             except json.JSONDecodeError:
                 args = {}
+            brief = ", ".join("%s=%s" % (k, str(v)[:80]) for k, v in args.items())
+            print("  %s(%s)" % (name, brief[:200]), flush=True)
             if name == "done":
                 final = args
                 break
             fn = FUNCS.get(name)
             result = fn(**args) if fn else "ERROR: unknown tool"
+            print("  -> %s" % str(result)[:200].replace("\n", " "),
+                  flush=True)
             messages.append({"role": "tool", "tool_call_id": tc["id"],
                              "content": str(result)[:100000]})
         if final:

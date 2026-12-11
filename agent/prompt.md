@@ -38,6 +38,11 @@ Rules:
    stop and explain in done() instead of forcing it.
 10. Never change the release name or version in LawRun_defconfig or anywhere
     else. Releases are his, after his device test.
+11. Search tasks converge. When the task asks you to find the latest upstream
+    change and port it: after about 5 searches/fetches, pick the best
+    candidate you already have and implement it. Do not keep hunting for a
+    marginally better source. If nothing usable turns up, call done() and
+    list what you tried and why each was unusable.
 
 When finished, call done() with:
 - summary: what you changed and why (2-5 sentences), naming upstream sources
