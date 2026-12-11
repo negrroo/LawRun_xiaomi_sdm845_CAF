@@ -4,8 +4,8 @@ name: LawRun kernel agent (sdm845 TRIAL)
 # Manual dispatch only (his private bot route). Never triggered by issues or
 # comments. Base is trial/sdm845 ONLY - LawRun_boot and master are never
 # touched by this lane. PRs are [TRIAL] and merge only on his explicit word.
-# No publication of any kind: test installer ships as a run artifact and an
-# owner-only draft release asset.
+# No publication of any kind: the test installer ships ONLY as an owner-only
+# draft release asset. It is never staged as a public Actions artifact.
 
 on:
   workflow_dispatch:
@@ -152,13 +152,27 @@ jobs:
           cp ../out/arch/arm64/boot/Image.gz LawRun-Kernel/kernel/Old/Image.gz
           zip -qr9 ../LawRun_sdm845_installer_test.zip . -x '.git*'
           cd .. && ls -la LawRun_sdm845_installer_test.zip
-      - uses: actions/upload-artifact@v4
+      - name: Publish owner-only draft release
+        # The installer must NEVER be a public-repo Actions artifact (any
+        # signed-in GitHub user could download it). Draft release assets are
+        # owner-only. Draft-only: this step has no publish path.
         if: success() && steps.diff.outputs.changed != 'refused' && steps.build.outcome == 'success'
-        with:
-          name: LawRun-sdm845-trial-${{ github.run_id }}
-          path: |
-            LawRun_sdm845_installer_test.zip
-            build.log
+        run: |
+          set -e
+          asset="LawRun_sdm845_installer_trial_${RUN_ID}.zip"
+          cp LawRun_sdm845_installer_test.zip "$asset"
+          target="$BASE_BRANCH"
+          if [ "${{ steps.diff.outputs.changed }}" = "yes" ]; then
+            target="${{ steps.diff.outputs.branch }}"
+          fi
+          gh release create "trial-${RUN_ID}" \
+            --repo "${{ github.repository }}" \
+            --draft --prerelease \
+            --target "$target" \
+            --title "[TRIAL] build ${RUN_ID} (BETA, untested)" \
+            --notes "Owner-only draft. Trial-lane build of run ${RUN_ID}. BETA, untested - flash-test on beryllium first, he decides what happens next." \
+            "$asset"
+          echo "draft release trial-${RUN_ID} created on target $target"
       - name: Open PR into trial/sdm845
         if: steps.diff.outputs.changed == 'yes' && steps.build.outcome == 'success'
         run: |
@@ -170,8 +184,7 @@ jobs:
             echo ""
             echo "---"
             echo "[TRIAL] isolated-lane build (see ai-company-hq team/kernel/bot-autonomy-trial.md)."
-            echo "CI build: PASSED (LawRun_defconfig, Image.gz-dtb). Test installer zip: artifact \`LawRun-sdm845-trial-${{ github.run_id }}\` on this run:"
-            echo "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "CI build: PASSED (LawRun_defconfig, Image.gz-dtb). Test installer zip: owner-only draft release \`trial-${{ github.run_id }}\` (releases, drafts section)."
             echo ""
             echo "Base: \`trial/sdm845\` - production branches are untouched. BETA, untested. He device-tests, then decides the merge himself."
           } > pr_body.md
