@@ -107,18 +107,21 @@ jobs:
           echo "changed=yes" >> "$GITHUB_OUTPUT"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
       - name: KernelSU (repo symlinks to /home/negrroo/Kernel/KernelSU)
-        if: steps.diff.outputs.changed == 'yes'
+        if: success() && steps.diff.outputs.changed != 'refused'
         run: |
           sudo mkdir -p /home/negrroo/Kernel
           sudo git clone --depth 1 -b next https://github.com/negrroo/KernelSU-Next /home/negrroo/Kernel/KernelSU
       - name: Toolchain
-        if: steps.diff.outputs.changed == 'yes'
+        if: success() && steps.diff.outputs.changed != 'refused'
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev zip python3 ccache
       - name: Build kernel
         id: build
-        if: steps.diff.outputs.changed == 'yes'
+        # Also runs with zero code changes: a trial dispatch always produces a
+        # build + test installer (his Dec 11 smoke-test ask). PR stays gated
+        # on actual changes below.
+        if: success() && steps.diff.outputs.changed != 'refused'
         run: |
           export ARCH=arm64 SUBARCH=arm64
           export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
@@ -129,12 +132,12 @@ jobs:
           make O=out -j$(nproc) KCFLAGS='-w -Wno-error' Image.gz-dtb 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
           ls -la out/arch/arm64/boot/
       - name: Report build failure
-        if: failure() && steps.diff.outputs.changed == 'yes'
+        if: failure() && steps.diff.outputs.changed != 'refused'
         run: |
           tail -40 build.log > build_tail.txt 2>/dev/null || echo "(no build log)" > build_tail.txt
           echo "build failed, no PR opened (trial lane)"
       - name: Package test installer (22.0 Riyadh template from his Pling store)
-        if: steps.diff.outputs.changed == 'yes' && steps.build.outcome == 'success'
+        if: success() && steps.diff.outputs.changed != 'refused' && steps.build.outcome == 'success'
         run: |
           python3 - <<'PY'
           import json, urllib.request
@@ -150,7 +153,7 @@ jobs:
           zip -qr9 ../LawRun_sdm845_installer_test.zip . -x '.git*'
           cd .. && ls -la LawRun_sdm845_installer_test.zip
       - uses: actions/upload-artifact@v4
-        if: steps.diff.outputs.changed == 'yes' && steps.build.outcome == 'success'
+        if: success() && steps.diff.outputs.changed != 'refused' && steps.build.outcome == 'success'
         with:
           name: LawRun-sdm845-trial-${{ github.run_id }}
           path: |
