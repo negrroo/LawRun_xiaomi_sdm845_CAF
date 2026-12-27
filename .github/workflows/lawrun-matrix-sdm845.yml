@@ -1,0 +1,94 @@
+name: LawRun matrix (sdm845)
+# Rebuilds the Station's per-choice DTB set in CI, so a release can be checked against the Station's
+# output without a local machine. Each slot is one combination of the installer's four answers:
+# a = partition type (0 = SystemExt off, 1 = SystemExt on, 2 = dynamic), b = thermals,
+# c = GPU (0 = stock, 1 = overclocked), d = charging (0 = stock, 1 = overclocked).
+on:
+  # manual only for now: a matrix run is a full kernel build plus 24 dtb passes
+  workflow_dispatch:
+
+jobs:
+  matrix:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: KernelSU (the tree symlinks to /home/negrroo/Kernel/KernelSU)
+        run: |
+          sudo mkdir -p /home/negrroo/Kernel
+          sudo git clone --depth 1 -b next https://github.com/negrroo/KernelSU-Next /home/negrroo/Kernel/KernelSU
+
+      - name: Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex \
+            libssl-dev libelf-dev zip python3 ccache device-tree-compiler
+
+      - name: Kernel (built once, shared by every slot)
+        run: |
+          set -o pipefail
+          export ARCH=arm64 SUBARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          export KBUILD_BUILD_USER=negrroo KBUILD_BUILD_HOST=lawrun
+          make O=out LawRun_defconfig
+          scripts/config --file out/.config -d CC_WERROR
+          yes '' | make O=out oldconfig
+          make O=out -j"$(nproc)" KCFLAGS='-w -Wno-error' Image.gz 2>&1 | tee build.log
+          test -f out/arch/arm64/boot/Image.gz
+
+      - name: Slot DTBs (source restored after each slot)
+        run: |
+          set -euo pipefail
+          export ARCH=arm64 SUBARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          git config --global advice.detachedHead false
+          rm -rf dtbs && mkdir -p dtbs
+          while read -r slot patches; do
+            [ -z "${slot:-}" ] && continue
+            git checkout -- .
+            for p in $patches; do
+              patch -p1 -F0 --no-backup-if-mismatch -s -i ".ci/patches/$p"
+            done
+            make O=out -j"$(nproc)" KCFLAGS='-w -Wno-error' dtbs 2>&1 | tail -5
+            mkdir -p "dtbs/$slot"
+            cp out/arch/arm64/boot/dts/qcom/*.dtb "dtbs/$slot"/
+            echo "$slot: $(ls dtbs/$slot | wc -l) dtbs"
+          done <<'SLOTS'
+          0000 SystemExt-Without.patch PixelThermals-Without.patch GPU-Sk.patch
+          0001 SystemExt-Without.patch PixelThermals-Without.patch GPU-Sk.patch Battery-Oc.patch
+          0010 SystemExt-Without.patch PixelThermals-Without.patch
+          0011 SystemExt-Without.patch PixelThermals-Without.patch Battery-Oc.patch
+          0100 SystemExt-Without.patch GPU-Sk.patch
+          0101 SystemExt-Without.patch GPU-Sk.patch Battery-Oc.patch
+          0110 SystemExt-Without.patch
+          0111 SystemExt-Without.patch Battery-Oc.patch
+          1000 SystemExt-With.patch PixelThermals-Without.patch GPU-Sk.patch
+          1001 SystemExt-With.patch PixelThermals-Without.patch GPU-Sk.patch Battery-Oc.patch
+          1010 SystemExt-With.patch PixelThermals-Without.patch
+          1011 SystemExt-With.patch PixelThermals-Without.patch Battery-Oc.patch
+          1100 SystemExt-With.patch GPU-Sk.patch
+          1101 SystemExt-With.patch GPU-Sk.patch Battery-Oc.patch
+          1110 SystemExt-With.patch
+          1111 SystemExt-With.patch Battery-Oc.patch
+          2000 PixelThermals-Without.patch GPU-Sk.patch
+          2001 PixelThermals-Without.patch GPU-Sk.patch Battery-Oc.patch
+          2010 PixelThermals-Without.patch
+          2011 PixelThermals-Without.patch Battery-Oc.patch
+          2100 GPU-Sk.patch
+          2101 GPU-Sk.patch Battery-Oc.patch
+          2110
+          2111 Battery-Oc.patch
+          SLOTS
+          git checkout -- .
+          git status --porcelain
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lawrun-sdm845-matrix
+          path: |
+            out/arch/arm64/boot/Image.gz
+            dtbs/
+            build.log

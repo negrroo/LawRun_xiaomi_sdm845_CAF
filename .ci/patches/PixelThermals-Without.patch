@@ -1,0 +1,1359 @@
+--- a/arch/arm64/boot/dts/qcom/beryllium-p0.dtsi
++++ b/arch/arm64/boot/dts/qcom/beryllium-p0.dtsi
+@@ -615,7 +615,7 @@
+ 	};
+ 
+ 	chan@4d {
+-		label = "sdm_therm";
++		label = "cam_therm0";
+ 		reg = <0x4d>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -626,7 +626,7 @@
+ 	};
+ 
+ 	chan@4e {
+-		label = "quiet_therm";
++		label = "cam_therm1";
+ 		reg = <0x4e>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -637,7 +637,7 @@
+ 	};
+ 
+ 	chan@4f {
+-		label = "fps_therm";
++		label = "pa_therm0";
+ 		reg = <0x4f>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -648,7 +648,7 @@
+ 	};
+ 
+ 	chan@50 {
+-		label = "pa_therm";
++		label = "pa_therm1";
+ 		reg = <0x50>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -659,11 +659,22 @@
+ 	};
+ 
+ 	chan@51 {
+-		label = "pmi_therm";
++		label = "quiet_therm";
+ 		reg = <0x51>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+ 		qcom,calibration-type = "ratiometric";
++		qcom,scale-function = <2>;
++		qcom,hw-settle-time = <2>;
++		qcom,fast-avg-setup = <0>;
++	};
++
++	chan@52 {
++		label = "backlight_therm";
++		reg = <0x52>;
++		qcom,decimation = <2>;
++		qcom,pre-div-channel-scaling = <0>;
++		qcom,calibration-type = "absolute";
+ 		qcom,scale-function = <2>;
+ 		qcom,hw-settle-time = <2>;
+ 		qcom,fast-avg-setup = <0>;
+@@ -693,8 +704,19 @@
+ 	};
+ 
+ 	chan@4d {
+-		label = "sdm_therm";
++		label = "cam_therm0";
+ 		reg = <0x4d>;
++		qcom,pre-div-channel-scaling = <0>;
++		qcom,calibration-type = "ratiometric";
++		qcom,scale-function = <2>;
++		qcom,hw-settle-time = <2>;
++		qcom,btm-channel-number = <0x88>;
++		qcom,thermal-node;
++	};
++
++	chan@4e {
++		label = "cam_therm1";
++		reg = <0x4e>;
+ 		qcom,pre-div-channel-scaling = <0>;
+ 		qcom,calibration-type = "ratiometric";
+ 		qcom,scale-function = <2>;
+@@ -703,9 +725,9 @@
+ 		qcom,thermal-node;
+ 	};
+ 
+-	chan@4e {
+-		label = "quiet_therm";
+-		reg = <0x4e>;
++	chan@4f {
++		label = "pa_therm0";
++		reg = <0x4f>;
+ 		qcom,pre-div-channel-scaling = <0>;
+ 		qcom,calibration-type = "ratiometric";
+ 		qcom,scale-function = <2>;
+@@ -714,129 +736,41 @@
+ 		qcom,thermal-node;
+ 	};
+ 
+-	chan@4f {
+-		label = "fps_therm";
+-		reg = <0x4f>;
+-		qcom,pre-div-channel-scaling = <0>;
+-		qcom,calibration-type = "ratiometric";
++	chan@50 {
++		label = "pa_therm1";
++		reg = <0x50>;
++		qcom,pre-div-channel-scaling = <0>;
++		qcom,calibration-type = "ratiometric";
++		qcom,scale-function = <2>;
++		qcom,hw-settle-time = <2>;
++		qcom,btm-channel-number = <0x90>;
++		qcom,thermal-node;
++	};
++
++	chan@51 {
++		label = "quiet_therm";
++		reg = <0x51>;
++		qcom,pre-div-channel-scaling = <0>;
++		qcom,calibration-type = "ratiometric";
++		qcom,scale-function = <2>;
++		qcom,hw-settle-time = <2>;
++		qcom,btm-channel-number = <0x80>;
++		qcom,thermal-node;
++	};
++
++	chan@52 {
++		label = "backlight_therm";
++		reg = <0x52>;
++		qcom,pre-div-channel-scaling = <0>;
++		qcom,calibration-type = "absolute";
+ 		qcom,scale-function = <2>;
+ 		qcom,hw-settle-time = <2>;
+ 		qcom,btm-channel-number = <0x98>;
+ 		qcom,thermal-node;
+ 	};
+-
+-	chan@50 {
+-		label = "pa_therm";
+-		reg = <0x50>;
+-		qcom,pre-div-channel-scaling = <0>;
+-		qcom,calibration-type = "ratiometric";
+-		qcom,scale-function = <2>;
+-		qcom,hw-settle-time = <2>;
+-		qcom,btm-channel-number = <0x90>;
+-		qcom,thermal-node;
+-	};
+-
+-	chan@51 {
+-		label = "pmi_therm";
+-		reg = <0x51>;
+-		qcom,pre-div-channel-scaling = <0>;
+-		qcom,calibration-type = "ratiometric";
+-		qcom,scale-function = <2>;
+-		qcom,hw-settle-time = <2>;
+-		qcom,btm-channel-number = <0x88>;
+-		qcom,thermal-node;
+-	};
+-};
+-
+-&low_vbat {
+-	temperature = <3200>;
+-	hysteresis = <100>;
+-	type = "passive";
+-};
+-
+-&low_soc {
+-	temperature = <10>;
+-	hysteresis = <0>;
+-	type = "passive";
+ };
+ 
+ &thermal_zones {
+-	vbat {
+-		polling-delay-passive = <100>;
+-		cooling-maps {
+-			vbat_cpu4 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU4 18 18>;
+-			};
+-			vbat_cpu5 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU5 18 18>;
+-			};
+-			vbat_map6 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU6 18 18>;
+-			};
+-			vbat_map7 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU7 18 18>;
+-			};
+-		};
+-	};
+-	soc {
+-		polling-delay-passive = <0>;
+-		cooling-maps {
+-			soc_cpu4 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU4 18 18>;
+-			};
+-			soc_cpu5 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU5 18 18>;
+-			};
+-			soc_map6 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU6 18 18>;
+-			};
+-			soc_map7 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU7 18 18>;
+-			};
+-		};
+-	};
+-	ibat-high {
+-		polling-delay-passive = <100>;
+-		cooling-maps {
+-			ibat_cpu4 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU4 18 18>;
+-			};
+-			ibat_cpu5 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU5 18 18>;
+-			};
+-			ibat_cpu6 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU6 18 18>;
+-			};
+-			ibat_cpu7 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU7 18 18>;
+-			};
+-		};
+-	};
+-
+ 	xo_therm {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+@@ -853,7 +787,7 @@
+ 		};
+ 	};
+ 
+-	sdm-therm-adc {
++	cam_therm0 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x4d>;
+@@ -869,13 +803,12 @@
+ 		};
+ 	};
+ 
+-	quiet-therm-adc {
++	cam_therm1 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x4e>;
+ 		thermal-governor = "user_space";
+ 		wake-capable-sensor;
+-		disable-thermal-zone;
+ 
+ 		trips {
+ 			active-config0 {
+@@ -886,63 +819,12 @@
+ 		};
+ 	};
+ 
+-	backup-charge {
+-		polling-delay-passive = <0>;
+-		polling-delay = <0>;
+-		thermal-sensors = <&pm8998_adc_tm 0x4f>;
+-		thermal-governor = "step_wise";
+-		wake-capable-sensor;
+-		disable-thermal-zone;
+-
+-		trips {
+-			batt_charging_lv1: batt-charging_lv1 {
+-				temperature = <39000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-			batt_charging_lv2: batt-charging_lv2 {
+-				temperature = <41000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-			batt_charging_lv3: batt-charging_lv3 {
+-				temperature = <43000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-			batt_charging_lv4: batt-charging_lv4 {
+-				temperature = <48000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-		};
+-		cooling-maps {
+-			charging_cdev_lv1 {
+-				trip = <&batt_charging_lv1>;
+-				cooling-device = <&pmi8998_charger 1 1>;
+-			};
+-			charging_cdev_lv2 {
+-				trip = <&batt_charging_lv2>;
+-				cooling-device = <&pmi8998_charger 2 2>;
+-			};
+-			charging_cdev_lv3 {
+-				trip = <&batt_charging_lv3>;
+-				cooling-device = <&pmi8998_charger 3 3>;
+-			};
+-			charging_cdev_lv4 {
+-				trip = <&batt_charging_lv4>;
+-				cooling-device = <&pmi8998_charger 4 4>;
+-			};
+-		};
+-	};
+-
+-	fps-therm-adc {
++	pa_therm0 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x4f>;
+ 		thermal-governor = "user_space";
+ 		wake-capable-sensor;
+-		disable-thermal-zone;
+ 
+ 		trips {
+ 			active-config0 {
+@@ -950,19 +832,15 @@
+ 					hysteresis = <1000>;
+ 					type = "passive";
+ 			};
+-			shutdown-config {
+-				temperature = <59000>;
+-				hysteresis = <1000>;
+-				type = "critical";
+-			};
+-		};
+-	};
+-
+-	fps-therm-monitor {
++		};
++	};
++
++	pa_therm1 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+-		thermal-sensors = <&pm8998_adc_tm 0x4f>;
++		thermal-sensors = <&pm8998_adc_tm 0x50>;
+ 		thermal-governor = "user_space";
++		wake-capable-sensor;
+ 
+ 		trips {
+ 			active-config0 {
+@@ -973,7 +851,7 @@
+ 		};
+ 	};
+ 
+-	pmi_therm-adc {
++	quiet_therm {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x51>;
+@@ -989,10 +867,10 @@
+ 		};
+ 	};
+ 
+-	pa-therm-adc {
++	backlight_therm {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+-		thermal-sensors = <&pm8998_adc_tm 0x50>;
++		thermal-sensors = <&pm8998_adc_tm 0x52>;
+ 		thermal-governor = "user_space";
+ 		wake-capable-sensor;
+ 
+@@ -1018,62 +896,6 @@
+ 				type = "passive";
+ 			};
+ 		};
+-	};
+-
+-	aoss0-usr {
+-		status = "disabled";
+-	};
+-
+-	aoss1-usr {
+-		status = "disabled";
+-	};
+-
+-	camera-usr {
+-		status = "disabled";
+-	};
+-
+-	compute-hvx-usr {
+-		status = "disabled";
+-	};
+-
+-	ddr-usr {
+-		status = "disabled";
+-	};
+-
+-	gold-virt-max-step {
+-		status = "disabled";
+-	};
+-
+-	gpu-virt-max-step {
+-		status = "disabled";
+-	};
+-
+-	kryo-l3-0-usr {
+-		status = "disabled";
+-	};
+-
+-	kryo-l3-1-usr {
+-		status = "disabled";
+-	};
+-
+-	mdm-core-usr {
+-		status = "disabled";
+-	};
+-
+-	mdm-dsp-usr {
+-		status = "disabled";
+-	};
+-
+-	mmss-usr {
+-		status = "disabled";
+-	};
+-
+-	silv-virt-max-step {
+-		status = "disabled";
+-	};
+-
+-	wlan-usr {
+-		status = "disabled";
+ 	};
+ };
+ 
+--- a/arch/arm64/boot/dts/qcom/dipper-p0.dtsi
++++ b/arch/arm64/boot/dts/qcom/dipper-p0.dtsi
+@@ -482,7 +482,6 @@
+ 
+ &qupv3_se14_i2c {
+ 	status = "ok";
+-	qcom,clk-freq-out = <400000>;
+ 	fts@49 {
+ 		compatible = "st,fts";
+ 		reg = <0x49>;
+@@ -660,7 +659,7 @@
+ 	};
+ 
+ 	chan@4d {
+-		label = "sdm_therm";
++		label = "cam_therm0";
+ 		reg = <0x4d>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -671,7 +670,7 @@
+ 	};
+ 
+ 	chan@4e {
+-		label = "quiet_therm";
++		label = "cam_therm1";
+ 		reg = <0x4e>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -682,7 +681,7 @@
+ 	};
+ 
+ 	chan@4f {
+-		label = "fps_therm";
++		label = "pa_therm0";
+ 		reg = <0x4f>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -693,7 +692,7 @@
+ 	};
+ 
+ 	chan@50 {
+-		label = "pa_therm";
++		label = "pa_therm1";
+ 		reg = <0x50>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -704,7 +703,7 @@
+ 	};
+ 
+ 	chan@51 {
+-		label = "pmi_therm";
++		label = "quiet_therm";
+ 		reg = <0x51>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -738,8 +737,19 @@
+ 	};
+ 
+ 	chan@4d {
+-		label = "sdm_therm";
++		label = "cam_therm0";
+ 		reg = <0x4d>;
++		qcom,pre-div-channel-scaling = <0>;
++		qcom,calibration-type = "ratiometric";
++		qcom,scale-function = <2>;
++		qcom,hw-settle-time = <2>;
++		qcom,btm-channel-number = <0x88>;
++		qcom,thermal-node;
++	};
++
++	chan@4e {
++		label = "cam_therm1";
++		reg = <0x4e>;
+ 		qcom,pre-div-channel-scaling = <0>;
+ 		qcom,calibration-type = "ratiometric";
+ 		qcom,scale-function = <2>;
+@@ -748,9 +758,9 @@
+ 		qcom,thermal-node;
+ 	};
+ 
+-	chan@4e {
+-		label = "quiet_therm";
+-		reg = <0x4e>;
++	chan@4f {
++		label = "pa_therm0";
++		reg = <0x4f>;
+ 		qcom,pre-div-channel-scaling = <0>;
+ 		qcom,calibration-type = "ratiometric";
+ 		qcom,scale-function = <2>;
+@@ -759,19 +769,8 @@
+ 		qcom,thermal-node;
+ 	};
+ 
+-	chan@4f {
+-		label = "fps_therm";
+-		reg = <0x4f>;
+-		qcom,pre-div-channel-scaling = <0>;
+-		qcom,calibration-type = "ratiometric";
+-		qcom,scale-function = <2>;
+-		qcom,hw-settle-time = <2>;
+-		qcom,btm-channel-number = <0x98>;
+-		qcom,thermal-node;
+-	};
+-
+ 	chan@50 {
+-		label = "pa_therm";
++		label = "pa_therm1";
+ 		reg = <0x50>;
+ 		qcom,pre-div-channel-scaling = <0>;
+ 		qcom,calibration-type = "ratiometric";
+@@ -782,112 +781,18 @@
+ 	};
+ 
+ 	chan@51 {
+-		label = "pmi_therm";
++		label = "quiet_therm";
+ 		reg = <0x51>;
+ 		qcom,pre-div-channel-scaling = <0>;
+ 		qcom,calibration-type = "ratiometric";
+ 		qcom,scale-function = <2>;
+ 		qcom,hw-settle-time = <2>;
+-		qcom,btm-channel-number = <0x88>;
++		qcom,btm-channel-number = <0x80>;
+ 		qcom,thermal-node;
+ 	};
+ };
+ 
+-&low_vbat {
+-	temperature = <3200>;
+-	hysteresis = <100>;
+-	type = "passive";
+-};
+-
+-&low_soc {
+-	temperature = <10>;
+-	hysteresis = <0>;
+-	type = "passive";
+-};
+-
+-&ibat_high {
+-	temperature = <5000>;
+-	hysteresis = <200>;
+-	type = "passive";
+-};
+-
+ &thermal_zones {
+-	vbat {
+-		polling-delay-passive = <100>;
+-		cooling-maps {
+-			vbat_cpu4 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU4 18 18>;
+-			};
+-			vbat_cpu5 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU5 18 18>;
+-			};
+-			vbat_map6 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU6 18 18>;
+-			};
+-			vbat_map7 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU7 18 18>;
+-			};
+-		};
+-	};
+-	soc {
+-		polling-delay-passive = <0>;
+-		cooling-maps {
+-			soc_cpu4 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU4 18 18>;
+-			};
+-			soc_cpu5 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU5 18 18>;
+-			};
+-			soc_map6 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU6 18 18>;
+-			};
+-			soc_map7 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU7 18 18>;
+-			};
+-		};
+-	};
+-	ibat-high {
+-		polling-delay-passive = <100>;
+-		cooling-maps {
+-			ibat_cpu4 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU4 18 18>;
+-			};
+-			ibat_cpu5 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU5 18 18>;
+-			};
+-			ibat_cpu6 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU6 18 18>;
+-			};
+-			ibat_cpu7 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU7 18 18>;
+-			};
+-		};
+-	};
+-
+ 	xo_therm {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+@@ -904,7 +809,7 @@
+ 		};
+ 	};
+ 
+-	sdm-therm-adc {
++	cam_therm0 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x4d>;
+@@ -920,13 +825,12 @@
+ 		};
+ 	};
+ 
+-	quiet-therm-adc {
++	cam_therm1 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x4e>;
+ 		wake-capable-sensor;
+ 		thermal-governor = "user_space";
+-		disable-thermal-zone;
+ 
+ 		trips {
+ 			active-config0 {
+@@ -937,63 +841,12 @@
+ 		};
+ 	};
+ 
+-	backup-charge {
++	pa_therm0 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x4f>;
+ 		wake-capable-sensor;
+-		thermal-governor = "step_wise";
+-		disable-thermal-zone;
+-
+-		trips {
+-			batt_charging_lv1: batt-charging_lv1 {
+-				temperature = <39000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-			batt_charging_lv2: batt-charging_lv2 {
+-				temperature = <41000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-			batt_charging_lv3: batt-charging_lv3 {
+-				temperature = <43000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-			batt_charging_lv4: batt-charging_lv4 {
+-				temperature = <48000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-		};
+-		cooling-maps {
+-			charging_cdev_lv1 {
+-				trip = <&batt_charging_lv1>;
+-				cooling-device = <&pmi8998_charger 1 1>;
+-			};
+-			charging_cdev_lv2 {
+-				trip = <&batt_charging_lv2>;
+-				cooling-device = <&pmi8998_charger 2 2>;
+-			};
+-			charging_cdev_lv3 {
+-				trip = <&batt_charging_lv3>;
+-				cooling-device = <&pmi8998_charger 3 3>;
+-			};
+-			charging_cdev_lv4 {
+-				trip = <&batt_charging_lv4>;
+-				cooling-device = <&pmi8998_charger 4 4>;
+-			};
+-		};
+-	};
+-
+-	fps-therm-adc {
+-		polling-delay-passive = <0>;
+-		polling-delay = <0>;
+-		thermal-sensors = <&pm8998_adc_tm 0x4f>;
+ 		thermal-governor = "user_space";
+-		wake-capable-sensor;
+-		disable-thermal-zone;
+ 
+ 		trips {
+ 			active-config0 {
+@@ -1001,18 +854,14 @@
+ 					hysteresis = <1000>;
+ 					type = "passive";
+ 			};
+-			shutdown-config {
+-				temperature = <59000>;
+-				hysteresis = <1000>;
+-				type = "critical";
+-			};
+-		};
+-	};
+-
+-	fps-therm-monitor {
++		};
++	};
++
++	pa_therm1 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+-		thermal-sensors = <&pm8998_adc_tm 0x4f>;
++		thermal-sensors = <&pm8998_adc_tm 0x50>;
++		wake-capable-sensor;
+ 		thermal-governor = "user_space";
+ 
+ 		trips {
+@@ -1024,7 +873,7 @@
+ 		};
+ 	};
+ 
+-	pmi_therm-adc {
++	quiet_therm {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x51>;
+@@ -1040,12 +889,11 @@
+ 		};
+ 	};
+ 
+-	pa-therm-adc {
++	usbc-therm-monitor {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+-		thermal-sensors = <&pm8998_adc_tm 0x50>;
++		thermal-sensors = <&pm8998_adc_tm 0x4f>;
+ 		thermal-governor = "user_space";
+-		wake-capable-sensor;
+ 
+ 		trips {
+ 			active-config0 {
+@@ -1054,77 +902,6 @@
+ 				type = "passive";
+ 			};
+ 		};
+-	};
+-
+-	usbc-therm-monitor {
+-		polling-delay-passive = <0>;
+-		polling-delay = <0>;
+-		thermal-sensors = <&pm8998_adc_tm 0x4f>;
+-		thermal-governor = "user_space";
+-
+-		trips {
+-			active-config0 {
+-				temperature = <65000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-		};
+-	};
+-
+-	aoss0-usr {
+-		status = "disabled";
+-	};
+-
+-	aoss1-usr {
+-		status = "disabled";
+-	};
+-
+-	camera-usr {
+-		status = "disabled";
+-	};
+-
+-	compute-hvx-usr {
+-		status = "disabled";
+-	};
+-
+-	ddr-usr {
+-		status = "disabled";
+-	};
+-
+-	gold-virt-max-step {
+-		status = "disabled";
+-	};
+-
+-	gpu-virt-max-step {
+-		status = "disabled";
+-	};
+-
+-	kryo-l3-0-usr {
+-		status = "disabled";
+-	};
+-
+-	kryo-l3-1-usr {
+-		status = "disabled";
+-	};
+-
+-	mdm-core-usr {
+-		status = "disabled";
+-	};
+-
+-	mdm-dsp-usr {
+-		status = "disabled";
+-	};
+-
+-	mmss-usr {
+-		status = "disabled";
+-	};
+-
+-	silv-virt-max-step {
+-		status = "disabled";
+-	};
+-
+-	wlan-usr {
+-		status = "disabled";
+ 	};
+ };
+ 
+@@ -1226,3 +1003,7 @@
+ 		qcom,firmware-name = "slpi_dp";
+ 	};
+ };
++
++
++
++
+--- a/arch/arm64/boot/dts/qcom/polaris-p0.dtsi
++++ b/arch/arm64/boot/dts/qcom/polaris-p0.dtsi
+@@ -436,7 +436,6 @@
+ 
+ &qupv3_se14_i2c {
+ 	status = "ok";
+-	qcom,clk-freq-out = <400000>;
+ 	synaptics_dsi_i2c@20 {
+ 		compatible = "synaptics,dsx-i2c-force";
+ 		reg = <0x20>;
+@@ -620,7 +619,7 @@
+ 	};
+ 
+ 	chan@4d {
+-		label = "sdm_therm";
++		label = "cam_therm0";
+ 		reg = <0x4d>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -631,7 +630,7 @@
+ 	};
+ 
+ 	chan@4e {
+-		label = "quiet_therm";
++		label = "cam_therm1";
+ 		reg = <0x4e>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -642,7 +641,7 @@
+ 	};
+ 
+ 	chan@4f {
+-		label = "fps_therm";
++		label = "pa_therm0";
+ 		reg = <0x4f>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -653,7 +652,7 @@
+ 	};
+ 
+ 	chan@50 {
+-		label = "pa_therm";
++		label = "pa_therm1";
+ 		reg = <0x50>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -664,7 +663,7 @@
+ 	};
+ 
+ 	chan@51 {
+-		label = "pmi_therm";
++		label = "quiet_therm";
+ 		reg = <0x51>;
+ 		qcom,decimation = <2>;
+ 		qcom,pre-div-channel-scaling = <0>;
+@@ -698,8 +697,19 @@
+ 	};
+ 
+ 	chan@4d {
+-		label = "sdm_therm";
++		label = "cam_therm0";
+ 		reg = <0x4d>;
++		qcom,pre-div-channel-scaling = <0>;
++		qcom,calibration-type = "ratiometric";
++		qcom,scale-function = <2>;
++		qcom,hw-settle-time = <2>;
++		qcom,btm-channel-number = <0x88>;
++		qcom,thermal-node;
++	};
++
++	chan@4e {
++		label = "cam_therm1";
++		reg = <0x4e>;
+ 		qcom,pre-div-channel-scaling = <0>;
+ 		qcom,calibration-type = "ratiometric";
+ 		qcom,scale-function = <2>;
+@@ -708,9 +718,9 @@
+ 		qcom,thermal-node;
+ 	};
+ 
+-	chan@4e {
+-		label = "quiet_therm";
+-		reg = <0x4e>;
++	chan@4f {
++		label = "pa_therm0";
++		reg = <0x4f>;
+ 		qcom,pre-div-channel-scaling = <0>;
+ 		qcom,calibration-type = "ratiometric";
+ 		qcom,scale-function = <2>;
+@@ -719,19 +729,8 @@
+ 		qcom,thermal-node;
+ 	};
+ 
+-	chan@4f {
+-		label = "fps_therm";
+-		reg = <0x4f>;
+-		qcom,pre-div-channel-scaling = <0>;
+-		qcom,calibration-type = "ratiometric";
+-		qcom,scale-function = <2>;
+-		qcom,hw-settle-time = <2>;
+-		qcom,btm-channel-number = <0x98>;
+-		qcom,thermal-node;
+-	};
+-
+ 	chan@50 {
+-		label = "pa_therm";
++		label = "pa_therm1";
+ 		reg = <0x50>;
+ 		qcom,pre-div-channel-scaling = <0>;
+ 		qcom,calibration-type = "ratiometric";
+@@ -742,112 +741,18 @@
+ 	};
+ 
+ 	chan@51 {
+-		label = "pmi_therm";
++		label = "quiet_therm";
+ 		reg = <0x51>;
+ 		qcom,pre-div-channel-scaling = <0>;
+ 		qcom,calibration-type = "ratiometric";
+ 		qcom,scale-function = <2>;
+ 		qcom,hw-settle-time = <2>;
+-		qcom,btm-channel-number = <0x88>;
++		qcom,btm-channel-number = <0x80>;
+ 		qcom,thermal-node;
+ 	};
+ };
+ 
+-&low_vbat {
+-	temperature = <3200>;
+-	hysteresis = <100>;
+-	type = "passive";
+-};
+-
+-&low_soc {
+-	temperature = <10>;
+-	hysteresis = <0>;
+-	type = "passive";
+-};
+-
+-&ibat_high {
+-	temperature = <5000>;
+-	hysteresis = <200>;
+-	type = "passive";
+-};
+-
+ &thermal_zones {
+-	vbat {
+-		polling-delay-passive = <100>;
+-		cooling-maps {
+-			vbat_cpu4 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU4 18 18>;
+-			};
+-			vbat_cpu5 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU5 18 18>;
+-			};
+-			vbat_map6 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU6 18 18>;
+-			};
+-			vbat_map7 {
+-				trip = <&low_vbat>;
+-				cooling-device =
+-					<&CPU7 18 18>;
+-			};
+-		};
+-	};
+-	soc {
+-		polling-delay-passive = <0>;
+-		cooling-maps {
+-			soc_cpu4 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU4 18 18>;
+-			};
+-			soc_cpu5 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU5 18 18>;
+-			};
+-			soc_map6 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU6 18 18>;
+-			};
+-			soc_map7 {
+-				trip = <&low_soc>;
+-				cooling-device =
+-					<&CPU7 18 18>;
+-			};
+-		};
+-	};
+-	ibat-high {
+-		polling-delay-passive = <100>;
+-		cooling-maps {
+-			ibat_cpu4 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU4 18 18>;
+-			};
+-			ibat_cpu5 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU5 18 18>;
+-			};
+-			ibat_cpu6 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU6 18 18>;
+-			};
+-			ibat_cpu7 {
+-				trip = <&ibat_high>;
+-				cooling-device =
+-					<&CPU7 18 18>;
+-			};
+-		};
+-	};
+-
+ 	xo_therm {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+@@ -864,7 +769,7 @@
+ 		};
+ 	};
+ 
+-	sdm-therm-adc {
++	cam_therm0 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x4d>;
+@@ -880,13 +785,12 @@
+ 		};
+ 	};
+ 
+-	quiet-therm-adc {
++	cam_therm1 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x4e>;
+ 		wake-capable-sensor;
+ 		thermal-governor = "user_space";
+-		disable-thermal-zone;
+ 
+ 		trips {
+ 			active-config0 {
+@@ -897,63 +801,12 @@
+ 		};
+ 	};
+ 
+-	backup-charge {
++	pa_therm0 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x4f>;
+ 		wake-capable-sensor;
+-		thermal-governor = "step_wise";
+-		disable-thermal-zone;
+-
+-		trips {
+-			batt_charging_lv1: batt-charging_lv1 {
+-				temperature = <39000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-			batt_charging_lv2: batt-charging_lv2 {
+-				temperature = <41000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-			batt_charging_lv3: batt-charging_lv3 {
+-				temperature = <43000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-			batt_charging_lv4: batt-charging_lv4 {
+-				temperature = <48000>;
+-				hysteresis = <1000>;
+-				type = "passive";
+-			};
+-		};
+-		cooling-maps {
+-			charging_cdev_lv1 {
+-				trip = <&batt_charging_lv1>;
+-				cooling-device = <&pmi8998_charger 1 1>;
+-			};
+-			charging_cdev_lv2 {
+-				trip = <&batt_charging_lv2>;
+-				cooling-device = <&pmi8998_charger 2 2>;
+-			};
+-			charging_cdev_lv3 {
+-				trip = <&batt_charging_lv3>;
+-				cooling-device = <&pmi8998_charger 3 3>;
+-			};
+-			charging_cdev_lv4 {
+-				trip = <&batt_charging_lv4>;
+-				cooling-device = <&pmi8998_charger 4 4>;
+-			};
+-		};
+-	};
+-
+-	fps-therm-adc {
+-		polling-delay-passive = <0>;
+-		polling-delay = <0>;
+-		thermal-sensors = <&pm8998_adc_tm 0x4f>;
+ 		thermal-governor = "user_space";
+-		wake-capable-sensor;
+-		disable-thermal-zone;
+ 
+ 		trips {
+ 			active-config0 {
+@@ -961,18 +814,14 @@
+ 					hysteresis = <1000>;
+ 					type = "passive";
+ 			};
+-			shutdown-config {
+-				temperature = <59000>;
+-				hysteresis = <1000>;
+-				type = "critical";
+-			};
+-		};
+-	};
+-
+-	fps-therm-monitor {
++		};
++	};
++
++	pa_therm1 {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+-		thermal-sensors = <&pm8998_adc_tm 0x4f>;
++		thermal-sensors = <&pm8998_adc_tm 0x50>;
++		wake-capable-sensor;
+ 		thermal-governor = "user_space";
+ 
+ 		trips {
+@@ -984,42 +833,11 @@
+ 		};
+ 	};
+ 
+-	pmi_therm-adc {
++	quiet_therm {
+ 		polling-delay-passive = <0>;
+ 		polling-delay = <0>;
+ 		thermal-sensors = <&pm8998_adc_tm 0x51>;
+-		thermal-governor = "user_space";
+ 		wake-capable-sensor;
+-
+-		trips {
+-			active-config0 {
+-					temperature = <65000>;
+-					hysteresis = <1000>;
+-					type = "passive";
+-			};
+-		};
+-	};
+-
+-	pa-therm-adc {
+-		polling-delay-passive = <0>;
+-		polling-delay = <0>;
+-		thermal-sensors = <&pm8998_adc_tm 0x50>;
+-		thermal-governor = "user_space";
+-		wake-capable-sensor;
+-
+-		trips {
+-			active-config0 {
+-					temperature = <65000>;
+-					hysteresis = <1000>;
+-					type = "passive";
+-			};
+-		};
+-	};
+-
+-	usbc-therm-monitor {
+-		polling-delay-passive = <0>;
+-		polling-delay = <0>;
+-		thermal-sensors = <&pm8998_adc_tm 0x4f>;
+ 		thermal-governor = "user_space";
+ 
+ 		trips {
+@@ -1031,60 +849,19 @@
+ 		};
+ 	};
+ 
+-	aoss0-usr {
+-		status = "disabled";
+-	};
+-
+-	aoss1-usr {
+-		status = "disabled";
+-	};
+-
+-	camera-usr {
+-		status = "disabled";
+-	};
+-
+-	compute-hvx-usr {
+-		status = "disabled";
+-	};
+-
+-	ddr-usr {
+-		status = "disabled";
+-	};
+-
+-	gold-virt-max-step {
+-		status = "disabled";
+-	};
+-
+-	gpu-virt-max-step {
+-		status = "disabled";
+-	};
+-
+-	kryo-l3-0-usr {
+-		status = "disabled";
+-	};
+-
+-	kryo-l3-1-usr {
+-		status = "disabled";
+-	};
+-
+-	mdm-core-usr {
+-		status = "disabled";
+-	};
+-
+-	mdm-dsp-usr {
+-		status = "disabled";
+-	};
+-
+-	mmss-usr {
+-		status = "disabled";
+-	};
+-
+-	silv-virt-max-step {
+-		status = "disabled";
+-	};
+-
+-	wlan-usr {
+-		status = "disabled";
++	usbc-therm-monitor {
++		polling-delay-passive = <0>;
++		polling-delay = <0>;
++		thermal-sensors = <&pm8998_adc_tm 0x4f>;
++		thermal-governor = "user_space";
++
++		trips {
++			active-config0 {
++				temperature = <65000>;
++				hysteresis = <1000>;
++				type = "passive";
++			};
++		};
+ 	};
+ };
+ 
