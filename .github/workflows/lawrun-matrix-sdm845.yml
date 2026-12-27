@@ -4,8 +4,13 @@ name: LawRun matrix (sdm845)
 # a = partition type (0 = SystemExt off, 1 = SystemExt on, 2 = dynamic), b = thermals,
 # c = GPU (0 = stock, 1 = overclocked), d = charging (0 = stock, 1 = overclocked).
 on:
-  # manual only for now: a matrix run is a full kernel build plus 24 dtb passes
+  # workflow_dispatch only shows up once the file is on the default branch, and we never work on
+  # master, so the run is also triggered by a push to this branch that touches the workflow or its
+  # patches. A run is a full kernel build plus 24 dtb passes, so keep those paths narrow.
   workflow_dispatch:
+  push:
+    branches: [LawRun_boot]
+    paths: ['.github/workflows/lawrun-matrix-sdm845.yml', '.ci/**']
 
 jobs:
   matrix:
