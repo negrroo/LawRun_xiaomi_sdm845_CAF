@@ -50,6 +50,8 @@ struct sugov_policy {
 	struct kthread_worker worker;
 	struct task_struct *thread;
 	bool work_in_progress;
+	bool shared_policy;
+	unsigned int queued_freq; /* Shared slow path, under update_lock. */
 
 	bool need_freq_update;
 };
@@ -164,6 +166,14 @@ static void sugov_update_commit(struct sugov_policy *sg_policy, u64 time,
 
 		policy->cur = next_freq;
 		trace_cpu_frequency(next_freq, smp_processor_id());
+	} else if (sg_policy->shared_policy) {
+		/* Keep the last committed target separate from cache invalidation. */
+		lockdep_assert_held(&sg_policy->update_lock);
+		sg_policy->queued_freq = next_freq;
+		if (!sg_policy->work_in_progress) {
+			sg_policy->work_in_progress = true;
+			sched_irq_work_queue(&sg_policy->irq_work);
+		}
 	} else {
 		sg_policy->work_in_progress = true;
 		sched_irq_work_queue(&sg_policy->irq_work);
@@ -413,6 +423,22 @@ static void sugov_work(struct kthread_work *work)
 {
 	struct sugov_policy *sg_policy = container_of(work, struct sugov_policy, work);
 
+	if (sg_policy->shared_policy) {
+		unsigned long flags;
+		unsigned int freq;
+
+		/* Snapshot and disarm together so a newer commit can requeue. */
+		raw_spin_lock_irqsave(&sg_policy->update_lock, flags);
+		freq = sg_policy->queued_freq;
+		sg_policy->work_in_progress = false;
+		raw_spin_unlock_irqrestore(&sg_policy->update_lock, flags);
+
+		mutex_lock(&sg_policy->work_lock);
+		__cpufreq_driver_target(sg_policy->policy, freq, CPUFREQ_RELATION_L);
+		mutex_unlock(&sg_policy->work_lock);
+		return;
+	}
+
 	mutex_lock(&sg_policy->work_lock);
 	__cpufreq_driver_target(sg_policy->policy, sg_policy->next_freq,
 				CPUFREQ_RELATION_L);
@@ -427,19 +453,6 @@ static void sugov_irq_work(struct irq_work *irq_work)
 
 	sg_policy = container_of(irq_work, struct sugov_policy, irq_work);
 
-	/*
-	 * For RT and deadline tasks, the schedutil governor shoots the
-	 * frequency to maximum. Special care must be taken to ensure that this
-	 * kthread doesn't result in the same behavior.
-	 *
-	 * This is (mostly) guaranteed by the work_in_progress flag. The flag is
-	 * updated only at the end of the sugov_work() function and before that
-	 * the schedutil governor rejects all other frequency scaling requests.
-	 *
-	 * There is a very rare case though, where the RT thread yields right
-	 * after the work_in_progress flag is cleared. The effects of that are
-	 * neglected for now.
-	 */
 	kthread_queue_work(&sg_policy->worker, &sg_policy->work);
 }
 
@@ -831,6 +844,7 @@ static int sugov_start(struct cpufreq_policy *policy)
 	sg_policy->down_rate_delay_ns =
 		sg_policy->tunables->down_rate_limit_us * NSEC_PER_USEC;
 	update_min_rate_limit_ns(sg_policy);
+	sg_policy->shared_policy = policy_is_shared(policy);
 	sg_policy->last_freq_update_time = 0;
 	sg_policy->next_freq = UINT_MAX;
 	sg_policy->work_in_progress = false;
@@ -851,7 +865,7 @@ static int sugov_start(struct cpufreq_policy *policy)
 		struct sugov_cpu *sg_cpu = &per_cpu(sugov_cpu, cpu);
 
 		cpufreq_add_update_util_hook(cpu, &sg_cpu->update_util,
-					     policy_is_shared(policy) ?
+					     sg_policy->shared_policy ?
 							sugov_update_shared :
 							sugov_update_single);
 	}

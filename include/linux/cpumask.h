@@ -211,7 +211,19 @@ static inline unsigned int cpumask_next(int n, const struct cpumask *srcp)
 	/* -1 is a legal arg here. */
 	if (n != -1)
 		cpumask_check(n);
+#if NR_CPUS <= BITS_PER_LONG && !defined(CONFIG_CPUMASK_OFFSTACK)
+	{
+		unsigned int start = (unsigned int)n + 1;
+		unsigned long found;
+
+		if (start >= NR_CPUS)
+			return NR_CPUS;
+		found = *cpumask_bits(srcp) & GENMASK(NR_CPUS - 1, start);
+		return found ? __ffs(found) : NR_CPUS;
+	}
+#else
 	return find_next_bit(cpumask_bits(srcp), nr_cpumask_bits, n+1);
+#endif
 }
 
 /**

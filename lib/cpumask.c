@@ -16,6 +16,21 @@
 int cpumask_next_and(int n, const struct cpumask *src1p,
 		     const struct cpumask *src2p)
 {
+#if NR_CPUS <= BITS_PER_LONG && !defined(CONFIG_CPUMASK_OFFSTACK)
+	if (nr_cpu_ids == NR_CPUS) {
+		unsigned int start = (unsigned int)n + 1;
+		unsigned long found;
+
+		if (n != -1)
+			cpumask_check(n);
+		if (start >= NR_CPUS)
+			return NR_CPUS;
+
+		found = *cpumask_bits(src1p) & *cpumask_bits(src2p) &
+			GENMASK(NR_CPUS - 1, start);
+		return found ? __ffs(found) : NR_CPUS;
+	}
+#endif
 	while ((n = cpumask_next(n, src1p)) < nr_cpu_ids)
 		if (cpumask_test_cpu(n, src2p))
 			break;
