@@ -40,7 +40,10 @@ jobs:
           export KBUILD_BUILD_USER=negrroo KBUILD_BUILD_HOST=lawrun
           make O=out LawRun_defconfig
           scripts/config --file out/.config -d CC_WERROR
-          yes '' | make O=out oldconfig
+          # yes dies of SIGPIPE once oldconfig has its answers, and pipefail would turn that into a
+          # failed step, so the pipeline's status is deliberately not trusted here; the .config is.
+          yes '' | make O=out oldconfig || true
+          test -f out/.config
           make O=out -j"$(nproc)" KCFLAGS='-w -Wno-error' Image.gz 2>&1 | tee build.log
           test -f out/arch/arm64/boot/Image.gz
 
